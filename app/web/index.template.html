@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud Shop</title>
+<style>
+:root{--ink:#17212e;--soft:#5d6b7a;--line:#e2e7ee;--bg:#f5f6f9;--card:#fff;--az:#0067b8;--gc:#13803b}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--ink);color:#fff}
+.in{max-width:1080px;margin:0 auto;padding:18px 20px}
+header .in{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+h1{margin:0;font-size:24px}
+#badge{padding:8px 18px;border-radius:999px;font-weight:700;background:#667}
+#badge.azure{background:var(--az)}#badge.google{background:var(--gc)}
+h2{font-size:19px;margin:28px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+.card img{width:100%;aspect-ratio:4/3;object-fit:cover;background:#e9edf2}
+.card div{padding:14px 16px 16px;display:grid;gap:6px;flex:1}
+.card h3{margin:0;font-size:18px}
+.card p{margin:0;color:var(--soft);font-size:14px}
+.buy{display:flex;align-items:center;gap:10px;justify-content:space-between;align-self:end}
+.price{font-size:20px;font-weight:700}
+input,button{font:inherit;padding:8px 10px;border:1px solid #b4bfcb;border-radius:8px}
+input[type=number]{width:70px}
+button{background:var(--ink);border-color:var(--ink);color:#fff;cursor:pointer}
+.tiers{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.tier{background:var(--card);border:1px solid var(--line);border-top:4px solid #99a;border-radius:10px;padding:12px 14px}
+.tier.azure{border-top-color:var(--az)}.tier.google{border-top-color:var(--gc)}
+.tier span{color:var(--soft);font-size:13px;display:block}
+.tier strong{display:block;font-size:17px;margin:2px 0}
+#msg{min-height:24px;margin:12px 0 0;font-weight:600}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:9px 14px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-size:13px;color:var(--soft)}
+tr:last-child td{border-bottom:0}
+@media(max-width:800px){.tiers{grid-template-columns:1fr 1fr}}
+</style>
+</head>
+<body>
+<header><div class="in"><h1>Cloud Shop</h1><div id="badge" data-cloud="__CLOUD__">Served by __CLOUD__</div></div></header>
+<main class="in">
+<div class="grid" id="shop"></div>
+<p id="msg" role="status"></p>
+<p><label>Your name <input id="customer" maxlength="60" value="Guest"></label></p>
+<h2>Where is it running?</h2>
+<div class="tiers">
+<div class="tier" id="web" data-cloud="__CLOUD__"><span>Web server</span><strong>__CLOUD__</strong><span class="d">__HOST__</span></div>
+<div class="tier" id="app"><span>App server</span><strong>Checking</strong><span class="d">&nbsp;</span></div>
+<div class="tier" id="db"><span>Database</span><strong>Checking</strong><span class="d">&nbsp;</span></div>
+<div class="tier" id="pics"><span>Pictures</span><strong>Checking</strong><span class="d">&nbsp;</span></div>
+</div>
+<h2>Latest orders <span id="count"></span></h2>
+<div class="wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Product</th><th>Quantity</th><th>Written by</th><th>Time (IST)</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const tone=c=>/Azure/.test(c)?"azure":/Google/.test(c)?"google":"";
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e};
+async function get(u,o){const r=await fetch(u,o);const j=await r.json().catch(()=>({error:"No answer from the app server"}));if(!r.ok)throw Error(j.error||"Request failed");return j}
+function tier(id,name,detail){const e=$(id);e.className="tier "+tone(name);e.querySelector("strong").textContent=name;e.querySelector(".d").textContent=detail}
+$("badge").className=tone($("badge").dataset.cloud);$("web").classList.add(tone($("web").dataset.cloud)||"x");
+async function load(){
+ try{const s=await get("/api/status");tier("app",s.app_cloud,s.app_host);tier("db",s.db_cloud,"PostgreSQL "+s.db_version);$("count").textContent="("+s.orders+" in total)";
+  const rows=await get("/api/orders");$("rows").replaceChildren(...rows.map(o=>{const tr=el("tr");for(const v of [o.order_id,o.customer,o.product,o.quantity,o.served_by,o.created])tr.append(el("td",v));return tr}))
+ }catch(e){tier("app","Not available",e.message);tier("db","Not available","")}
+}
+async function pictureStore(file){
+ try{const r=await fetch("/images/"+file,{method:"HEAD",cache:"no-store"});tier("pics",r.ok&&r.headers.get("X-Picture-Store")||(r.ok?"Web server":"Not available"),"")}catch(e){tier("pics","Not available","")}
+}
+function card(p){
+ const c=el("article",undefined,"card"),img=el("img"),body=el("div"),buy=el("span",undefined,"buy"),q=el("input"),b=el("button","Order");
+ img.src="/images/"+encodeURIComponent(p.image);img.alt=p.name;
+ q.type="number";q.min=1;q.max=100;q.value=1;q.setAttribute("aria-label","Quantity of "+p.name);
+ b.onclick=async()=>{try{const r=await get("/api/orders",{method:"POST",body:new URLSearchParams({customer:$("customer").value,product_id:p.product_id,quantity:q.value})});$("msg").textContent="Order "+r.order_id+" saved: "+p.name+".";load()}catch(x){$("msg").textContent=x.message}};
+ buy.append(el("span","₹"+Math.round(p.price_inr).toLocaleString("en-IN"),"price"),q,b);
+ body.append(el("h3",p.name),el("p",p.description),buy);c.append(img,body);return c
+}
+get("/api/products").then(list=>{$("shop").replaceChildren(...list.map(card));if(list.length)pictureStore(list[0].image)}).catch(e=>{$("msg").textContent=e.message;tier("pics","Not available","")});
+load();
+</script>
+</body>
+</html>

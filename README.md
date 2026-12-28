@@ -1,2 +1,97 @@
-# azure-to-gcp-migration
-This repo is used for Azure-to-Gcp-migration
+# Azure to Google Cloud Migration: A Live Shop, Moved Gradually
+
+A hands-on project that moves a small online shop from Microsoft Azure to Google Cloud. A Google Cloud load balancer sits in front of both, so visitors move across in steps and the page shows which cloud served it.
+
+> **Status: preparation.** The plan, the shop application and the identity scripts are ready. Nothing is deployed yet.
+
+![Architecture](docs/images/architecture.png)
+
+## What moves, and how
+
+| Part | On Azure | On Google Cloud | Moved with |
+|---|---|---|---|
+| Web server | <img src="docs/images/icons/az-vm.png" width="22" alt=""> Linux VM<br><img src="docs/images/icons/nginx.png" width="22" alt=""> Nginx | <img src="docs/images/icons/gc-compute.png" width="22" alt=""> Compute Engine, then<br><img src="docs/images/icons/gc-run.png" width="22" alt=""> Cloud Run | <img src="docs/images/icons/gc-migrate-vm.png" width="22" alt=""> Migrate to Virtual Machines<br><img src="docs/images/icons/gc-migrate-containers.png" width="22" alt=""> Migrate to Containers |
+| App server | <img src="docs/images/icons/az-vm.png" width="22" alt=""> Windows Server VM<br><img src="docs/images/icons/windows.png" width="22" alt=""> IIS | <img src="docs/images/icons/gc-compute.png" width="22" alt=""> Compute Engine | <img src="docs/images/icons/gc-migrate-vm.png" width="22" alt=""> Migrate to Virtual Machines |
+| Database | <img src="docs/images/icons/az-postgresql.png" width="22" alt=""> Azure Database for PostgreSQL | <img src="docs/images/icons/gc-sql.png" width="22" alt=""> Cloud SQL for PostgreSQL | <img src="docs/images/icons/gc-dms.png" width="22" alt=""> Database Migration Service |
+| Product pictures | <img src="docs/images/icons/az-storage.png" width="22" alt=""> Blob Storage | <img src="docs/images/icons/gc-storage.png" width="22" alt=""> Cloud Storage | <img src="docs/images/icons/gc-transfer.png" width="22" alt=""> Storage Transfer Service |
+| People and teams | <img src="docs/images/icons/az-users.png" width="22" alt=""> Entra ID users<br><img src="docs/images/icons/az-groups.png" width="22" alt=""> Entra ID groups | <img src="docs/images/icons/gc-iam.png" width="22" alt=""> Cloud Identity users, groups and IAM roles | CSV upload and `gcloud` |
+| Network | <img src="docs/images/icons/az-vnet.png" width="22" alt=""> VNet `10.30.0.0/16` | <img src="docs/images/icons/gc-vpc.png" width="22" alt=""> VPC `10.50.0.0/20` | <img src="docs/images/icons/gc-vpn.png" width="22" alt=""> VPN between the two |
+
+## Moving visitors
+
+```
+Visitors --> https://shop.gcpcloudhub.in --> Load balancer
+                                               |--> Azure web server
+                                               |--> Google web server
+
+Share on Google Cloud:   0%  ->  10%  ->  50%  ->  100%
+```
+
+The web server writes the badge when it starts, by reading which cloud it runs on. A copied server therefore shows **Served by Google Cloud** without a code change.
+
+## Services used
+
+### Identity and access
+
+| Service | Used for |
+|---|---|
+| <img src="docs/images/icons/az-users.png" width="22" alt=""> Entra ID users | People who sign in on Azure |
+| <img src="docs/images/icons/az-groups.png" width="22" alt=""> Entra ID groups | Teams on Azure |
+| <img src="docs/images/icons/az-managed-identity.png" width="22" alt=""> Managed identities | Azure identities for programs, without stored passwords |
+| <img src="docs/images/icons/az-app-registration.png" width="22" alt=""> App registration | Lets Migrate to VMs read the Azure servers |
+| <img src="docs/images/icons/gc-iam.png" width="22" alt=""> Cloud Identity and IAM | Users, groups, service accounts and their roles on Google Cloud |
+
+### Network and traffic
+
+| Service | Used for |
+|---|---|
+| <img src="docs/images/icons/az-vnet.png" width="22" alt=""> Virtual network | Private network on Azure |
+| <img src="docs/images/icons/az-nsg.png" width="22" alt=""> Network security group | Firewall rules on Azure |
+| <img src="docs/images/icons/az-vpn.png" width="22" alt=""> VPN gateway | Azure end of the VPN |
+| <img src="docs/images/icons/gc-vpc.png" width="22" alt=""> VPC | Private network on Google Cloud |
+| <img src="docs/images/icons/gc-vpn.png" width="22" alt=""> Cloud VPN | Google end of the VPN |
+| <img src="docs/images/icons/gc-lb.png" width="22" alt=""> Cloud Load Balancing | One HTTPS address that splits visitors |
+| <img src="docs/images/icons/gc-cert.png" width="22" alt=""> Certificate Manager | HTTPS certificate |
+| <img src="docs/images/icons/gc-dns.png" width="22" alt=""> Cloud DNS | DNS record for the shop |
+
+### Landing zone and delivery
+
+| Service | Used for |
+|---|---|
+| <img src="docs/images/icons/az-subscription.png" width="22" alt=""> Azure subscription | Where the source is billed |
+| <img src="docs/images/icons/gc-project.png" width="22" alt=""> Project | Where the target is built |
+| <img src="docs/images/icons/gc-logging.png" width="22" alt=""> Cloud Logging | Logs |
+| <img src="docs/images/icons/gc-billing.png" width="22" alt=""> Billing budget | Cost alert |
+| <img src="docs/images/icons/terraform.png" width="22" alt=""> Terraform | Builds the infrastructure |
+| <img src="docs/images/icons/github-actions.png" width="22" alt=""> GitHub Actions | Runs Terraform with short-lived logins |
+| <img src="docs/images/icons/github.png" width="22" alt=""> GitHub | Code and screenshots |
+
+## Plan
+
+| Stage | Status |
+|---|---|
+| 1. Plan and account checks | In progress |
+| 2. Landing zone: folder, project, network, policies, logs, budget | Planned |
+| 3. Azure source: servers, database, pictures, users and groups | Planned |
+| 4. Shop application | Written, not yet deployed |
+| 5. Discover and assess with Migration Center | Planned |
+| 6. VPN between the clouds | Planned |
+| 7. Load balancer, all visitors on Azure | Planned |
+| 8. Copy the servers and pictures, move identity | Planned |
+| 9. Replicate the database | Planned |
+| 10. Shift visitors, cut over the database, rehearse the rollback | Planned |
+| 11. Web server to Cloud Run | Planned |
+| 12. Destroy everything and publish the article | Planned |
+
+## Repository
+
+| Folder | What is inside |
+|---|---|
+| `app/web/` | Shop page, product pictures and cloud detection |
+| `app/api/` | App server API (C#, IIS) |
+| `app/db/` | Database tables, products and 200 sample orders |
+| `identity/` | Export from Entra ID and group creation in Cloud Identity |
+| `scripts/` | Downtime watcher |
+| `docs/` | Architecture diagram, service logos and screenshots |
+
+The product pictures are original illustrations made for this demo. Azure and Google Cloud icons belong to their owners and are used here to label their services.

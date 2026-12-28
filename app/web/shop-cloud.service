@@ -1,0 +1,12 @@
+[Unit]
+Description=Write the shop page for the current cloud
+After=network-online.target
+Before=nginx.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/shop/detect-cloud.sh
+
+[Install]
+WantedBy=multi-user.target
