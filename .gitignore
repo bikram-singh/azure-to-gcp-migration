@@ -1,0 +1,16 @@
+.terraform/
+.terraform.lock.hcl
+*.tfstate
+*.tfstate.*
+tfplan
+*.tfplan
+*.tfvars
+backend.tf
+*.pem
+*.key
+*.env
+credentials*.json
+*.zip
+*.docx
+~$*
+.vscode/
