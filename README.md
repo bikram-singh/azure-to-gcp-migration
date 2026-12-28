@@ -8,7 +8,7 @@ A hands-on project that moves a small online shop from Microsoft Azure to Google
 
 ## What moves, and how
 
-| Part | On Azure | On Google Cloud | Moved with |
+| Part | <img src="docs/images/icons/azure.png" width="22" alt=""> On Azure | <img src="docs/images/icons/google-cloud.png" width="22" alt=""> On Google Cloud | Moved with |
 |---|---|---|---|
 | Web server | <img src="docs/images/icons/az-vm.png" width="22" alt=""> Linux VM<br><img src="docs/images/icons/nginx.png" width="22" alt=""> Nginx | <img src="docs/images/icons/gc-compute.png" width="22" alt=""> Compute Engine, then<br><img src="docs/images/icons/gc-run.png" width="22" alt=""> Cloud Run | <img src="docs/images/icons/gc-migrate-vm.png" width="22" alt=""> Migrate to Virtual Machines<br><img src="docs/images/icons/gc-migrate-containers.png" width="22" alt=""> Migrate to Containers |
 | App server | <img src="docs/images/icons/az-vm.png" width="22" alt=""> Windows Server VM<br><img src="docs/images/icons/windows.png" width="22" alt=""> IIS | <img src="docs/images/icons/gc-compute.png" width="22" alt=""> Compute Engine | <img src="docs/images/icons/gc-migrate-vm.png" width="22" alt=""> Migrate to Virtual Machines |
