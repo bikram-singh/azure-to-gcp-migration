@@ -14,7 +14,7 @@ A hands-on project that moves a small online shop from Microsoft Azure to Google
 | App server | <img src="docs/images/icons/az-vm.png" width="22" alt=""> Windows Server VM<br><img src="docs/images/icons/windows.png" width="22" alt=""> IIS | <img src="docs/images/icons/gc-compute.png" width="22" alt=""> Compute Engine | <img src="docs/images/icons/gc-migrate-vm.png" width="22" alt=""> Migrate to Virtual Machines |
 | Database | <img src="docs/images/icons/az-postgresql.png" width="22" alt=""> Azure Database for PostgreSQL | <img src="docs/images/icons/gc-sql.png" width="22" alt=""> Cloud SQL for PostgreSQL | <img src="docs/images/icons/gc-dms.png" width="22" alt=""> Database Migration Service |
 | Product pictures | <img src="docs/images/icons/az-storage.png" width="22" alt=""> Blob Storage | <img src="docs/images/icons/gc-storage.png" width="22" alt=""> Cloud Storage | <img src="docs/images/icons/gc-transfer.png" width="22" alt=""> Storage Transfer Service |
-| People and teams | <img src="docs/images/icons/az-users.png" width="22" alt=""> Entra ID users<br><img src="docs/images/icons/az-groups.png" width="22" alt=""> Entra ID groups | <img src="docs/images/icons/gc-iam.png" width="22" alt=""> Cloud Identity users, groups and IAM roles | CSV upload and `gcloud` |
+| People and teams | <img src="docs/images/icons/az-users.png" width="22" alt=""> Entra ID users<br><img src="docs/images/icons/az-groups.png" width="22" alt=""> Entra ID groups | <img src="docs/images/icons/gc-iam.png" width="22" alt=""> Cloud Identity users, groups and IAM roles | <img src="docs/images/icons/az-enterprise-app.png" width="22" alt=""> Entra ID provisioning and SAML single sign-on |
 | Network | <img src="docs/images/icons/az-vnet.png" width="22" alt=""> VNet `10.30.0.0/16` | <img src="docs/images/icons/gc-vpc.png" width="22" alt=""> VPC `10.50.0.0/20` | <img src="docs/images/icons/gc-vpn.png" width="22" alt=""> VPN between the two |
 
 ## Moving visitors
@@ -29,6 +29,18 @@ Share on Google Cloud:   0%  ->  10%  ->  50%  ->  100%
 
 The web server writes the badge when it starts, by reading which cloud it runs on. A copied server therefore shows **Served by Google Cloud** without a code change.
 
+## Identity
+
+Entra ID stays the source of users and passwords. Google Cloud trusts it, so nobody gets a second password.
+
+```
+Microsoft Entra ID --- users and groups (automatic sync) --->  Cloud Identity
+                   <-- sign-in request (SAML) -------------    Google sign-in page
+Cloud Identity groups --> IAM roles (Terraform) --> migration project
+```
+
+This follows Google's guide for [Entra ID provisioning and single sign-on](https://docs.cloud.google.com/architecture/identity/federating-gcp-with-azure-ad-configuring-provisioning-and-single-sign-on). Single sign-on applies only to the test organizational unit. Google Cloud Directory Sync is not used, because it does not support Entra ID.
+
 ## Services used
 
 ### Identity and access
@@ -38,6 +50,7 @@ The web server writes the badge when it starts, by reading which cloud it runs o
 | <img src="docs/images/icons/az-users.png" width="22" alt=""> Entra ID users | People who sign in on Azure |
 | <img src="docs/images/icons/az-groups.png" width="22" alt=""> Entra ID groups | Teams on Azure |
 | <img src="docs/images/icons/az-managed-identity.png" width="22" alt=""> Managed identities | Azure identities for programs, without stored passwords |
+| <img src="docs/images/icons/az-enterprise-app.png" width="22" alt=""> Enterprise applications | Sync users and groups to Google, and handle single sign-on |
 | <img src="docs/images/icons/az-app-registration.png" width="22" alt=""> App registration | Lets Migrate to VMs read the Azure servers |
 | <img src="docs/images/icons/gc-iam.png" width="22" alt=""> Cloud Identity and IAM | Users, groups, service accounts and their roles on Google Cloud |
 
@@ -77,7 +90,7 @@ The web server writes the badge when it starts, by reading which cloud it runs o
 | 5. Discover and assess with Migration Center | Planned |
 | 6. VPN between the clouds | Planned |
 | 7. Load balancer, all visitors on Azure | Planned |
-| 8. Copy the servers and pictures, move identity | Planned |
+| 8. Copy the servers and pictures, federate identity | Planned |
 | 9. Replicate the database | Planned |
 | 10. Shift visitors, cut over the database, rehearse the rollback | Planned |
 | 11. Web server to Cloud Run | Planned |
@@ -90,7 +103,7 @@ The web server writes the badge when it starts, by reading which cloud it runs o
 | `app/web/` | Shop page, product pictures and cloud detection |
 | `app/api/` | App server API (C#, IIS) |
 | `app/db/` | Database tables, products and 200 sample orders |
-| `identity/` | Export from Entra ID and group creation in Cloud Identity |
+| `identity/` | Record of Entra ID users and groups before the change, and a CSV fallback |
 | `scripts/` | Downtime watcher |
 | `docs/` | Architecture diagram, service logos and screenshots |
 
