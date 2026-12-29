@@ -2,7 +2,7 @@ name: GCP Terraform
 
 # Keyless: GitHub gets a short-lived login for Google Cloud (Workload Identity Federation).
 #   plan  = read-only identity
-#   apply = write identity, trusted only from the "lab-apply" environment
+#   apply = write identity, trusted only from the main branch
 # This repository is public, so the logs show a summary and never the full plan.
 
 on:
@@ -62,7 +62,6 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    environment: ${{ inputs.action != 'plan' && 'lab-apply' || '' }}
     permissions:
       contents: read
       id-token: write

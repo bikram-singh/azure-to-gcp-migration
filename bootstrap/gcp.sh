@@ -14,7 +14,7 @@ BUDGET="${2:-2000}"
 REGION="asia-south1"
 GITHUB_REPO="bikram-singh/azure-to-gcp-migration"
 GITHUB_OWNER_ID="144786290" # permanent number of the GitHub account, so a renamed or re-created account is not trusted
-ENVIRONMENT="lab-apply"
+APPLY_REF="refs/heads/main" # only runs from this branch can change anything
 POOL="github"
 PROVIDER="github-oidc"
 BUCKET="${PROJECT_ID}-tfstate"
@@ -117,7 +117,7 @@ if gcloud iam workload-identity-pools providers describe "$PROVIDER" --location=
   extra=()
 fi
 retry gcloud iam workload-identity-pools providers "$action" "$PROVIDER" --location=global --workload-identity-pool="$POOL" "${extra[@]}" \
-  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.environment=assertion.environment" \
+  --attribute-mapping="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref" \
   --attribute-condition="assertion.repository=='${GITHUB_REPO}' && assertion.repository_owner_id=='${GITHUB_OWNER_ID}'"
 
 echo "5/7 Who can use each identity"
@@ -125,7 +125,10 @@ pool_path="principalSet://iam.googleapis.com/projects/${PROJECT_NUMBER}/location
 retry gcloud iam service-accounts add-iam-policy-binding "$PLAN_SA" --role=roles/iam.workloadIdentityUser \
   --member="${pool_path}/attribute.repository/${GITHUB_REPO}"
 retry gcloud iam service-accounts add-iam-policy-binding "$APPLY_SA" --role=roles/iam.workloadIdentityUser \
-  --member="${pool_path}/attribute.environment/${ENVIRONMENT}"
+  --member="${pool_path}/attribute.ref/${APPLY_REF}"
+# An earlier version trusted a GitHub environment. Remove that access if it is there.
+gcloud iam service-accounts remove-iam-policy-binding "$APPLY_SA" --role=roles/iam.workloadIdentityUser \
+  --member="${pool_path}/attribute.environment/lab-apply" >/dev/null 2>&1 || true
 
 echo "6/7 Budget alert"
 billing="$(gcloud billing projects describe "$PROJECT_ID" --format='value(billingAccountName.basename())')"
