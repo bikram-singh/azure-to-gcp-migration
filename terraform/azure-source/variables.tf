@@ -43,9 +43,9 @@ variable "app_size" {
 }
 
 variable "db_size" {
-  description = "PostgreSQL size. B1ms was refused with SkuNotAvailable in Central India."
+  description = "PostgreSQL size. The Burstable sizes B1ms and B2s were refused with SkuNotAvailable in Central India."
   type        = string
-  default     = "B_Standard_B2s"
+  default     = "GP_Standard_D2ds_v5"
 }
 
 variable "odbc_url" {
