@@ -2,7 +2,7 @@
 
 A hands-on project that moves a small online shop from Microsoft Azure to Google Cloud. A Google Cloud load balancer sits in front of both, so visitors move across in steps and the page shows which cloud served it.
 
-> **Status: preparation.** The plan, the shop application and the identity scripts are ready. Nothing is deployed yet.
+> **Status: preparation.** The plan, the shop application and the identity scripts are ready. The landing zone code is written. Nothing is deployed yet.
 
 ![Architecture](docs/images/architecture.png)
 
@@ -79,6 +79,22 @@ This follows Google's guide for [Entra ID provisioning and single sign-on](https
 | <img src="docs/images/icons/github-actions.png" width="22" alt=""> GitHub Actions | Runs Terraform with short-lived logins |
 | <img src="docs/images/icons/github.png" width="22" alt=""> GitHub | Code and screenshots |
 
+## Landing zone
+
+Everything is set on the `azure-to-gcp-mig` project only, never on the organization.
+
+| Part | What is set |
+|---|---|
+| Network | `mig-vpc`, `10.50.0.0/20`, with subnets `web`, `app`, `db` and `dms` |
+| Firewall | Admin access only through Identity-Aware Proxy, web traffic only from the load balancer, app traffic only from the web server, all other inbound traffic denied and logged |
+| Identities | One service account for each server, with log and metric writing only |
+| Names | Private DNS zone `shopdemo.internal` |
+| Logs | Subnet flow logs and firewall logs |
+| Guardrails | No external IP addresses, no serial console, no service account keys, no automatic roles for default service accounts, no public database address |
+| Cost | Budget alert at 50%, 90% and 100% |
+
+`bootstrap/gcp.sh` is run once by a person. It creates the Terraform state bucket, the two GitHub identities, the budget alert and the guardrails. Terraform in `terraform/gcp-landing-zone/` builds the rest through the **GCP Terraform** workflow in GitHub Actions, with no stored keys. Azure gets its own **Azure Terraform** workflow.
+
 ## Plan
 
 | Stage | Status |
@@ -103,6 +119,9 @@ This follows Google's guide for [Entra ID provisioning and single sign-on](https
 | `app/web/` | Shop page, product pictures and cloud detection |
 | `app/api/` | App server API (C#, IIS) |
 | `app/db/` | Database tables, products and 200 sample orders |
+| `bootstrap/` | One-time Google Cloud setup script |
+| `terraform/` | Infrastructure code |
+| `.github/` | GitHub Actions workflows that run Terraform, one for each cloud |
 | `identity/` | Record of Entra ID users and groups before the change, and a CSV fallback |
 | `scripts/` | Downtime watcher |
 | `docs/` | Architecture diagram, service logos and screenshots |

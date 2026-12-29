@@ -1,0 +1,122 @@
+name: GCP Terraform
+
+# Keyless: GitHub gets a short-lived login for Google Cloud (Workload Identity Federation).
+#   plan  = read-only identity
+#   apply = write identity, trusted only from the "lab-apply" environment
+# This repository is public, so the logs show a summary and never the full plan.
+
+on:
+  pull_request:
+    paths: ["terraform/gcp-**", ".github/workflows/gcp-terraform.yml", ".github/plan_summary.py"]
+  workflow_dispatch:
+    inputs:
+      stack:
+        description: "What to work on"
+        type: choice
+        options: [gcp-landing-zone]
+        default: gcp-landing-zone
+      action:
+        description: "What to do"
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+      confirm:
+        description: "Only for destroy: type the stack name"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gcp-terraform-${{ inputs.stack || github.ref }}
+  cancel-in-progress: false
+
+env:
+  TF_IN_AUTOMATION: "true"
+  PROJECT_ID: azure-to-gcp-mig
+
+jobs:
+  check:
+    name: format and validate
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        stack: [gcp-landing-zone]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~> 1.9"
+          terraform_wrapper: false
+      - run: terraform fmt -check -diff
+        working-directory: terraform/${{ matrix.stack }}
+      - run: terraform init -backend=false -input=false -no-color
+        working-directory: terraform/${{ matrix.stack }}
+      - run: terraform validate -no-color
+        working-directory: terraform/${{ matrix.stack }}
+
+  run:
+    name: ${{ inputs.action }} ${{ inputs.stack }}
+    needs: check
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment: ${{ inputs.action != 'plan' && 'lab-apply' || '' }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      STACK: ${{ inputs.stack }}
+      ACTION: ${{ inputs.action }}
+      TF_VAR_project_id: azure-to-gcp-mig
+    defaults:
+      run:
+        shell: bash
+        working-directory: terraform/${{ inputs.stack }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check the inputs
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+          NUMBER: ${{ secrets.GCP_PROJECT_NUMBER }}
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [ -n "$NUMBER" ] || stop "Add the GitHub secret GCP_PROJECT_NUMBER"
+          if [ "$ACTION" = destroy ] && [ "$CONFIRM" != "$STACK" ]; then stop "To destroy, type $STACK in the confirm box"; fi
+
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: projects/${{ secrets.GCP_PROJECT_NUMBER }}/locations/global/workloadIdentityPools/github/providers/github-oidc
+          service_account: tf-${{ inputs.action == 'plan' && 'plan' || 'apply' }}@azure-to-gcp-mig.iam.gserviceaccount.com
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~> 1.9"
+          terraform_wrapper: false
+
+      - name: Init
+        run: |
+          terraform init -input=false -no-color -backend-config="bucket=${PROJECT_ID}-tfstate" -backend-config="prefix=${STACK}" > init.txt 2>&1 \
+            || { tail -n 30 init.txt; exit 1; }
+
+      - name: Plan
+        run: |
+          args=(-input=false -no-color -out=tfplan)
+          if [ "$ACTION" = plan ]; then args+=(-lock=false); fi
+          if [ "$ACTION" = destroy ]; then args+=(-destroy); fi
+          if ! terraform plan "${args[@]}" > plan.txt 2>&1; then
+            grep -A 12 "Error" plan.txt | head -n 60
+            exit 1
+          fi
+          terraform show -json tfplan | python3 "$GITHUB_WORKSPACE/.github/plan_summary.py" "$ACTION $STACK" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Apply
+        if: inputs.action != 'plan'
+        run: |
+          if ! terraform apply -input=false -no-color tfplan > run.txt 2>&1; then
+            grep -A 12 "Error" run.txt | head -n 80
+            exit 1
+          fi
+          grep -E "^Apply complete" run.txt | tee -a "$GITHUB_STEP_SUMMARY"
