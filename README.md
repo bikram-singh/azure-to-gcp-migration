@@ -84,7 +84,7 @@ This follows Google's guide for [Entra ID provisioning and single sign-on](https
 | Stage | Status |
 |---|---|
 | 1. Plan and account checks | Done |
-| 2. Landing zone: folder, project, network, policies, logs, budget | Planned |
+| 2. Landing zone: project, network, policies, logs, budget | In progress |
 | 3. Azure source: servers, database, pictures, users and groups | Planned |
 | 4. Shop application | Written, not yet deployed |
 | 5. Discover and assess with Migration Center | Planned |
