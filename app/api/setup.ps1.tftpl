@@ -1,0 +1,95 @@
+param([Parameter(Mandatory)][string]$AdminPassword)
+# App server setup: IIS, the PostgreSQL ODBC driver, the database schema and the API.
+# Log: C:\setup\setup.log. The last line is SETUP COMPLETE or SETUP FAILED.
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+New-Item -ItemType Directory -Force C:\setup, C:\inetpub\orders, C:\orders-logs | Out-Null
+function Log($m) { Add-Content C:\setup\setup.log ((Get-Date -Format s) + ' ' + $m) }
+function Retry($what, [scriptblock]$do, $times = 20, $wait = 30) {
+  for ($i = 1; $i -le $times; $i++) {
+    try { return (& $do) } catch { Log "$what attempt $i failed: $($_.Exception.Message)"; if ($i -eq $times) { throw }; Start-Sleep $wait }
+  }
+}
+function Expand($b64) {
+  # The files arrive compressed.
+  $in = New-Object IO.MemoryStream (, [Convert]::FromBase64String($b64))
+  $gz = New-Object IO.Compression.GZipStream ($in, [IO.Compression.CompressionMode]::Decompress)
+  (New-Object IO.StreamReader ($gz, [Text.Encoding]::UTF8)).ReadToEnd()
+}
+try {
+  Log 'Installing IIS'
+  Install-WindowsFeature Web-Server, Web-Asp-Net45, Web-Mgmt-Console | Out-Null
+
+  Log 'Installing the Visual C++ runtime and the PostgreSQL ODBC driver'
+  Retry 'Download runtime' { Invoke-WebRequest -UseBasicParsing 'https://aka.ms/vs/17/release/vc_redist.x64.exe' -OutFile C:\setup\vc_redist.exe }
+  $sig = Get-AuthenticodeSignature C:\setup\vc_redist.exe
+  if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'The Visual C++ runtime signature is not valid' }
+  $p = Start-Process C:\setup\vc_redist.exe '/install /quiet /norestart' -Wait -PassThru
+  if ($p.ExitCode -notin 0, 1638, 3010) { throw "Visual C++ runtime exit code $($p.ExitCode)" }
+  Retry 'Download ODBC driver' { Invoke-WebRequest -UseBasicParsing '${odbc_url}' -OutFile C:\setup\psqlodbc.msi }
+  if ((Get-FileHash C:\setup\psqlodbc.msi -Algorithm SHA256).Hash -ne '${odbc_sha256}') { throw 'The ODBC driver checksum does not match' }
+  $p = Start-Process msiexec.exe '/i C:\setup\psqlodbc.msi /qn /norestart' -Wait -PassThru
+  if ($p.ExitCode -notin 0, 3010) { throw "ODBC driver exit code $($p.ExitCode)" }
+
+  # A strong password for the app login. It is created here, so it never appears in Terraform state.
+  $bytes = New-Object byte[] 24
+  [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+  $appPassword = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+
+  $base = 'Driver={PostgreSQL Unicode(x64)};Server=db.${internal_zone};Port=5432;Database=${db_name};SSLmode=require;'
+  $q = [char]123 + $AdminPassword.Replace('}', '}}') + '}'
+  $schema = Expand '${schema_gz}'
+  $grants = @"
+DO `$`$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${app_user}') THEN CREATE ROLE ${app_user} LOGIN; END IF; END `$`$;
+ALTER ROLE ${app_user} PASSWORD '$appPassword';
+GRANT CONNECT ON DATABASE ${db_name} TO ${app_user};
+GRANT USAGE ON SCHEMA public TO ${app_user};
+GRANT SELECT ON products TO ${app_user};
+GRANT SELECT, INSERT ON orders TO ${app_user};
+"@
+  Log 'Creating the schema and the app login'
+  Retry 'Database setup' {
+    $c = New-Object System.Data.Odbc.OdbcConnection ($base + "Uid=${admin_user};Pwd=$q;")
+    $c.Open()
+    try { foreach ($sql in $schema, $grants) { $cmd = $c.CreateCommand(); $cmd.CommandText = $sql; [void]$cmd.ExecuteNonQuery() } } finally { $c.Close() }
+  }
+  Log 'Installing the API'
+  [IO.File]::WriteAllText('C:\inetpub\orders\api.ashx', (Expand '${api_gz}'))
+  @"
+<?xml version="1.0"?>
+<configuration>
+  <connectionStrings>
+    <add name="Orders" connectionString="$($base)Uid=${app_user};Pwd=$appPassword;" />
+  </connectionStrings>
+  <appSettings><add key="LogDir" value="C:\orders-logs" /></appSettings>
+  <system.web>
+    <compilation targetFramework="4.8" />
+    <httpRuntime targetFramework="4.8" enableVersionHeader="false" />
+    <customErrors mode="On" />
+  </system.web>
+</configuration>
+"@ | Set-Content -Encoding UTF8 C:\inetpub\orders\web.config
+
+  Import-Module WebAdministration
+  if (Test-Path 'IIS:\Sites\Default Web Site') { Remove-Website 'Default Web Site' }
+  New-WebAppPool Orders -Force | Out-Null
+  New-Website Orders -Port 80 -PhysicalPath C:\inetpub\orders -ApplicationPool Orders -Force | Out-Null
+  icacls C:\orders-logs /grant 'IIS AppPool\Orders:(OI)(CI)M' | Out-Null
+
+  # Encrypt the connection string on disk with this machine's own key.
+  & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\aspnet_regiis.exe" -pef connectionStrings C:\inetpub\orders -prov DataProtectionConfigurationProvider | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw 'Could not encrypt the connection string' }
+  Start-Website Orders
+
+  Log 'Testing the API'
+  $r = Retry 'API test' { Invoke-RestMethod -UseBasicParsing 'http://localhost/api.ashx?op=status' } 10 10
+  Log "App tier: $($r.app_cloud), database: $($r.db_cloud), orders: $($r.orders)"
+  Remove-Item C:\setup\*.exe, C:\setup\*.msi -Force
+  Log 'SETUP COMPLETE'
+  Write-Output 'SETUP COMPLETE'
+} catch {
+  Log "SETUP FAILED: $($_.Exception.Message)"
+  Write-Output "SETUP FAILED: $($_.Exception.Message)"
+  exit 1
+}

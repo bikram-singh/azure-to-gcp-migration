@@ -19,3 +19,35 @@ variable "internal_zone" {
   type        = string
   default     = "shopdemo.internal"
 }
+
+variable "gcp_bucket" {
+  description = "Cloud Storage bucket the web server reads pictures from after it is copied to Google Cloud."
+  type        = string
+  default     = "azure-to-gcp-mig-pictures"
+}
+
+variable "zone" {
+  description = "The only zone where this subscription may create the chosen sizes."
+  type        = string
+  default     = "3"
+}
+
+variable "web_size" {
+  type    = string
+  default = "Standard_B2ts_v2"
+}
+
+variable "app_size" {
+  type    = string
+  default = "Standard_B2s_v2"
+}
+
+variable "odbc_url" {
+  type    = string
+  default = "https://github.com/postgresql-interfaces/psqlodbc/releases/download/REL-17_00_0007/psqlodbc_x64.msi"
+}
+
+variable "odbc_sha256" {
+  type    = string
+  default = "13AD522BE4213221DC81E99FD44A9A06883BC42D5605F714D05609B47B966410"
+}

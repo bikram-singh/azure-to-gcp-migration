@@ -1,0 +1,87 @@
+#!/bin/bash
+# Web server setup: Nginx serves the page, reads pictures from object storage and passes /api
+# to the Windows app server. It works unchanged on Azure and on Google Cloud.
+set -euxo pipefail
+export DEBIAN_FRONTEND=noninteractive
+for _ in $(seq 1 20); do apt-get update && apt-get install -y nginx curl python3 && break; sleep 15; done
+
+install -d /opt/shop /etc/shop /etc/nginx/shop /var/www/html
+base64 -d > /opt/shop/index.template.html <<'FILE'
+${index_b64}
+FILE
+base64 -d > /opt/shop/detect-cloud.sh <<'FILE'
+${detect_b64}
+FILE
+base64 -d > /opt/shop/pictures.sh <<'FILE'
+${pictures_b64}
+FILE
+base64 -d > /etc/systemd/system/shop-cloud.service <<'FILE'
+${unit_b64}
+FILE
+chmod 755 /opt/shop/detect-cloud.sh /opt/shop/pictures.sh
+
+cat > /etc/shop/pictures.env <<'ENV'
+AZURE_ACCOUNT=${storage_account}
+GCP_BUCKET=${gcp_bucket}
+ENV
+
+cat > /etc/systemd/system/shop-pictures.service <<'UNIT'
+[Unit]
+Description=Renew the token Nginx uses to read product pictures
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/opt/shop/pictures.sh
+UNIT
+
+cat > /etc/systemd/system/shop-pictures.timer <<'UNIT'
+[Unit]
+Description=Renew the picture token every few minutes
+
+[Timer]
+OnBootSec=20s
+OnUnitActiveSec=4min
+
+[Install]
+WantedBy=timers.target
+UNIT
+
+cat > /etc/nginx/sites-available/shop <<'NGINX'
+server {
+    listen 80 default_server;
+    root /var/www/html;
+    server_tokens off;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    client_max_body_size 16k;
+
+    # Names are looked up again every 10 seconds, so a DNS change is picked up without a restart.
+    resolver 127.0.0.53 valid=10s ipv6=off;
+    set $app_host app.${internal_zone};
+
+    include /etc/nginx/shop/*.conf;
+
+    location / { try_files $uri $uri/ =404; }
+    location ~ ^/api/(status|orders|products)$ {
+        proxy_pass http://$app_host/api.ashx?op=$1;
+        proxy_set_header Host $app_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+    location = /healthz { default_type text/plain; return 200 "ok\n"; }
+}
+NGINX
+rm -f /etc/nginx/sites-enabled/default
+ln -sf /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+
+systemctl daemon-reload
+systemctl enable --now shop-cloud.service
+# The identity can take a minute to be ready; the timer tries again if this fails.
+systemctl start shop-pictures.service || true
+systemctl enable --now shop-pictures.timer
+nginx -t
+systemctl enable nginx
+systemctl restart nginx

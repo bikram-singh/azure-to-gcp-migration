@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # One-time Azure setup so GitHub Actions can run Terraform with no stored secrets.
 # Creates: a resource group for the shop, a read-only "plan" identity and a write "apply" identity
-# that both trust the main branch of one GitHub repository only.
+# that both trust the main branch of one GitHub repository only, the picture storage with the pictures
+# in it, and the identity the web server uses to read them.
 # The apply identity can change the shop resource group and nothing else.
 # Safe to run again. Run it in Azure Cloud Shell (Bash).
 #
@@ -35,17 +36,17 @@ read -r OWNER_ID REPO_ID < <(curl -fsSL "https://api.github.com/repos/${REPO_OWN
   python3 -c 'import json,sys; r=json.load(sys.stdin); print(r["owner"]["id"], r["id"])')
 SUBJECT="repo:${REPO_OWNER}@${OWNER_ID}/${REPO_NAME}@${REPO_ID}:ref:refs/heads/main"
 
-echo "1/4 Resource providers (this can take a few minutes)"
+echo "1/5 Resource providers (this can take a few minutes)"
 for ns in Microsoft.ManagedIdentity Microsoft.Network Microsoft.Compute Microsoft.DBforPostgreSQL Microsoft.Storage; do
   az provider register --namespace "$ns" --wait >/dev/null
   echo "    registered: $ns"
 done
 
-echo "2/4 Resource groups"
+echo "2/5 Resource groups"
 az group create --name "$RG" --location "$LOCATION" >/dev/null
 az group create --name "$CICD_RG" --location "$LOCATION" >/dev/null
 
-echo "3/4 Identities that trust GitHub"
+echo "3/5 Identities that trust GitHub"
 RG_ID="$(az group show --name "$RG" --query id -o tsv)"
 declare -A CLIENT_ID
 for kind in plan apply; do
@@ -56,13 +57,27 @@ for kind in plan apply; do
   CLIENT_ID[$kind]="$(az identity show --name "$name" --resource-group "$CICD_RG" --query clientId -o tsv)"
 done
 
-echo "4/4 Roles on the shop resource group"
+echo "4/5 Roles on the shop resource group"
 for pair in plan:Reader apply:Contributor; do
   principal="$(az identity show --name "gha-shop-${pair%:*}" --resource-group "$CICD_RG" --query principalId -o tsv)"
   retry az role assignment create --assignee-object-id "$principal" --assignee-principal-type ServicePrincipal \
     --role "${pair#*:}" --scope "$RG_ID"
   echo "    gha-shop-${pair%:*}: ${pair#*:}"
 done
+
+# Kept outside Terraform, so the pipeline needs no right to give out roles or to read storage keys.
+echo "5/5 Product pictures"
+ACCOUNT="shoppics$(printf '%s' "$SUBSCRIPTION_ID" | tr -d '-' | cut -c1-12)"
+az storage account create --name "$ACCOUNT" --resource-group "$RG" --location "$LOCATION" --sku Standard_LRS \
+  --kind StorageV2 --min-tls-version TLS1_2 --https-only true --allow-blob-public-access false >/dev/null
+retry az storage container create --name pictures --account-name "$ACCOUNT" --auth-mode key --only-show-errors
+retry az storage blob upload-batch --destination pictures --source app/web/images --account-name "$ACCOUNT" \
+  --auth-mode key --overwrite --only-show-errors
+az identity create --name id-shop-web --resource-group "$RG" --location "$LOCATION" >/dev/null
+principal="$(az identity show --name id-shop-web --resource-group "$RG" --query principalId -o tsv)"
+retry az role assignment create --assignee-object-id "$principal" --assignee-principal-type ServicePrincipal \
+  --role "Storage Blob Data Reader" --scope "$(az storage account show --name "$ACCOUNT" --resource-group "$RG" --query id -o tsv)"
+echo "    account $ACCOUNT: $(find app/web/images -name '*.png' | wc -l) pictures, private"
 
 echo
 echo "BOOTSTRAP COMPLETE"

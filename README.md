@@ -104,7 +104,9 @@ Terraform in `terraform/azure-source/` builds the source environment in Central 
 | Network | `vnet-shop`, `10.30.0.0/16`, with subnets for web, app, database and VPN gateway |
 | Firewall | Web and admin access from one IP address only, app traffic only from the web server |
 | Names | Private DNS zone `shopdemo.internal` |
-| Servers (next) | `Standard_B2ts_v2` for Linux and `Standard_B2s_v2` for Windows, zone 3 |
+| Servers | `vm-web` (Ubuntu 24.04, Nginx, `Standard_B2ts_v2`) and `vm-app` (Windows Server 2022, IIS, `Standard_B2s_v2`), zone 3 |
+| Database | PostgreSQL 16 flexible server, private address only, logical replication on |
+| Pictures | Private Blob Storage, read by the web server with its managed identity |
 
 ## Plan
 
