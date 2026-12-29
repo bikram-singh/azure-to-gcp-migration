@@ -2,7 +2,7 @@
 
 A hands-on project that moves a small online shop from Microsoft Azure to Google Cloud. A Google Cloud load balancer sits in front of both, so visitors move across in steps and the page shows which cloud served it.
 
-> **Status: preparation.** The plan, the shop application and the identity scripts are ready. The landing zone code is written. Nothing is deployed yet.
+> **Status: in progress.** The plan, the shop application and the identity scripts are ready. The Google Cloud landing zone is deployed. The Azure source is in progress.
 
 ![Architecture](docs/images/architecture.png)
 
@@ -95,13 +95,24 @@ Everything is set on the `azure-to-gcp-mig` project only, never on the organizat
 
 `bootstrap/gcp.sh` is run once by a person. It creates the Terraform state bucket, the two GitHub identities, the budget alert and the guardrails. Terraform in `terraform/gcp-landing-zone/` builds the rest through the **GCP Terraform** workflow in GitHub Actions, with no stored keys. Azure gets its own **Azure Terraform** workflow.
 
+## Azure source
+
+Terraform in `terraform/azure-source/` builds the source environment in Central India through the **Azure Terraform** workflow. GitHub signs in with two managed identities that trust only the `main` branch, so no Azure secret is stored. `bootstrap/azure.sh` creates them once.
+
+| Part | What is set |
+|---|---|
+| Network | `vnet-shop`, `10.30.0.0/16`, with subnets for web, app, database and VPN gateway |
+| Firewall | Web and admin access from one IP address only, app traffic only from the web server |
+| Names | Private DNS zone `shopdemo.internal` |
+| Servers (next) | `Standard_B2ts_v2` for Linux and `Standard_B2s_v2` for Windows, zone 3 |
+
 ## Plan
 
 | Stage | Status |
 |---|---|
 | 1. Plan and account checks | Done |
-| 2. Landing zone: project, network, policies, logs, budget | In progress |
-| 3. Azure source: servers, database, pictures, users and groups | Planned |
+| 2. Landing zone: project, network, policies, logs, budget | Done |
+| 3. Azure source: servers, database, pictures, users and groups | In progress |
 | 4. Shop application | Written, not yet deployed |
 | 5. Discover and assess with Migration Center | Planned |
 | 6. VPN between the clouds | Planned |
@@ -119,7 +130,7 @@ Everything is set on the `azure-to-gcp-mig` project only, never on the organizat
 | `app/web/` | Shop page, product pictures and cloud detection |
 | `app/api/` | App server API (C#, IIS) |
 | `app/db/` | Database tables, products and 200 sample orders |
-| `bootstrap/` | One-time Google Cloud setup script |
+| `bootstrap/` | One-time setup scripts for Google Cloud and Azure |
 | `terraform/` | Infrastructure code |
 | `.github/` | GitHub Actions workflows that run Terraform, one for each cloud |
 | `identity/` | Record of Entra ID users and groups before the change, and a CSV fallback |
