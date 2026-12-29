@@ -94,14 +94,24 @@ for role in roles/compute.networkAdmin roles/compute.securityAdmin roles/dns.adm
   retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" --role="$role" --condition=None --quiet
 done
 
-# The apply identity can change project access only for these two harmless roles, so it cannot make itself Owner.
+# The apply identity can grant or remove only the roles listed here, so it cannot make itself Owner.
+# They are the two roles for the VM identities and the roles for the access groups (IAM allows at most 10).
 cat > /tmp/iam-condition.yaml <<'YAML'
+title: limited-role-grants
+description: Can grant or remove only the VM and access group roles
+expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/logging.logWriter', 'roles/monitoring.metricWriter', 'roles/compute.instanceAdmin.v1', 'roles/iap.tunnelResourceAccessor', 'roles/cloudsql.admin', 'roles/logging.viewer', 'roles/monitoring.editor', 'roles/compute.viewer', 'roles/cloudsql.viewer', 'roles/monitoring.viewer'])
+YAML
+retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" \
+  --role=roles/resourcemanager.projectIamAdmin --condition-from-file=/tmp/iam-condition.yaml --quiet
+
+# Remove the earlier, narrower binding if it is there.
+cat > /tmp/iam-condition-old.yaml <<'YAML'
 title: only-logging-and-metrics
 description: Can grant or remove only the log writer and metric writer roles
 expression: api.getAttribute('iam.googleapis.com/modifiedGrantsByRole', []).hasOnly(['roles/logging.logWriter', 'roles/monitoring.metricWriter'])
 YAML
-retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" \
-  --role=roles/resourcemanager.projectIamAdmin --condition-from-file=/tmp/iam-condition.yaml --quiet
+gcloud projects remove-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" \
+  --role=roles/resourcemanager.projectIamAdmin --condition-from-file=/tmp/iam-condition-old.yaml --quiet >/dev/null 2>&1 || true
 
 retry gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="serviceAccount:${PLAN_SA}" --role=roles/storage.objectViewer
 retry gcloud storage buckets add-iam-policy-binding "gs://${BUCKET}" --member="serviceAccount:${APPLY_SA}" --role=roles/storage.objectAdmin

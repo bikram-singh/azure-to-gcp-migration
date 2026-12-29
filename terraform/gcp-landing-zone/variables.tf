@@ -34,3 +34,9 @@ variable "enable_nat" {
   type        = bool
   default     = false
 }
+
+variable "identity_domain" {
+  description = "Cloud Identity domain that holds the access groups."
+  type        = string
+  default     = "gcpcloudhub.in"
+}
