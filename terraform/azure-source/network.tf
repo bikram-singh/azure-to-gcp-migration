@@ -33,6 +33,8 @@ resource "azurerm_subnet" "db" {
   resource_group_name  = local.rg
   virtual_network_name = azurerm_virtual_network.this.name
   address_prefixes     = ["10.30.2.0/24"]
+  # PostgreSQL uses this for its log archive. Declared so that Terraform does not remove it.
+  service_endpoints = ["Microsoft.Storage"]
 
   delegation {
     name = "postgresql"
