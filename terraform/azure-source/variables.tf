@@ -42,6 +42,12 @@ variable "app_size" {
   default = "Standard_B2s_v2"
 }
 
+variable "db_size" {
+  description = "PostgreSQL size. B1ms was refused with SkuNotAvailable in Central India."
+  type        = string
+  default     = "B_Standard_B2s"
+}
+
 variable "odbc_url" {
   type    = string
   default = "https://github.com/postgresql-interfaces/psqlodbc/releases/download/REL-17_00_0007/psqlodbc_x64.msi"

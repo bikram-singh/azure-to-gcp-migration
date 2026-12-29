@@ -27,7 +27,7 @@ resource "azurerm_postgresql_flexible_server" "this" {
   resource_group_name = local.rg
   location            = local.location
   version             = "16"
-  sku_name            = "B_Standard_B1ms"
+  sku_name            = var.db_size
   storage_mb          = 32768
 
   administrator_login    = "shopadmin"
