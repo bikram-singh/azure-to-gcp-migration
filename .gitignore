@@ -16,3 +16,6 @@ credentials*.json
 .vscode/
 identity/out/
 *.log
+
+Azure-to-GCP-Medium.html
+Azure-to-GCP-Medium.md
