@@ -87,8 +87,19 @@ resource "google_compute_backend_service" "azure_web" {
 # ---------- HTTPS front end ----------
 
 resource "google_compute_url_map" "shop" {
-  name            = "mig-shop"
-  default_service = google_compute_backend_service.azure_web.id
+  name = "mig-shop"
+
+  # Visitors are split between Azure and Google Cloud by the weight in traffic.tf.
+  default_route_action {
+    weighted_backend_services {
+      backend_service = google_compute_backend_service.azure_web.id
+      weight          = 100 - local.gcp_web_weight
+    }
+    weighted_backend_services {
+      backend_service = google_compute_backend_service.gcp_web.id
+      weight          = local.gcp_web_weight
+    }
+  }
 }
 
 # Google issues and renews the certificate. It becomes active after the DNS record points here.
