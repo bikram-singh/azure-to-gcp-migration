@@ -94,3 +94,12 @@ resource "azurerm_private_dns_cname_record" "db" {
   ttl                 = 60
   record              = azurerm_postgresql_flexible_server.this.fqdn
 }
+
+# Database Migration Service keeps a long-running replication connection, which must not time out.
+resource "azurerm_postgresql_flexible_server_configuration" "wal_sender_timeout" {
+  name      = "wal_sender_timeout"
+  server_id = azurerm_postgresql_flexible_server.this.id
+  value     = "0"
+
+  depends_on = [azurerm_postgresql_flexible_server_configuration.workers]
+}
