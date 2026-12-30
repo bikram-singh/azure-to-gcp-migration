@@ -18,6 +18,7 @@
 [![Data loss](https://img.shields.io/badge/Orders%20lost-0-brightgreen)](#-results)
 [![Downtime](https://img.shields.io/badge/Downtime-20%20%2B%207%20minutes-blue)](#-cutover-timeline)
 [![Rollback](https://img.shields.io/badge/Rollback%20rehearsal-passed-brightgreen)](#-rollback-rehearsal)
+[![Medium](https://img.shields.io/badge/Medium-Read%20the%20article-000000?logo=medium&logoColor=white)](https://medium.com/@bikram23march/azure-to-gcp-migration-moving-a-live-shop-its-data-and-its-identity-with-googles-own-tools-af753e109c07)
 
 ![Architecture: the shop on Azure, the migration services in the middle, and the shop on Google Cloud](docs/images/architecture.png)
 
@@ -26,6 +27,8 @@
 ---
 
 *A small online shop ran on Microsoft Azure: a Linux web server, a Windows app server, a managed PostgreSQL database, product pictures in Blob Storage, and people in Entra ID. This project moved all of it to Google Cloud the way an enterprise would: discover, assess, connect, replicate, test, cut over, validate, rehearse a rollback, modernise and decommission. Everything ran on real infrastructure in both clouds, with screenshots of the steps.*
+
+**Read the full story on Medium:** [Azure to GCP Migration: Moving a Live Shop, Its Data and Its Identity With Google's Own Tools](https://medium.com/@bikram23march/azure-to-gcp-migration-moving-a-live-shop-its-data-and-its-identity-with-googles-own-tools-af753e109c07)
 
 > The demo was removed after it finished, so `shop.gcpcloudhub.in` is no longer online.
 
