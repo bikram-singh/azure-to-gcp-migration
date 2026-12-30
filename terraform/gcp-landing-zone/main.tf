@@ -78,6 +78,21 @@ resource "google_compute_firewall" "web_to_app" {
   }
 }
 
+# Cloud Run has no VM identity to match, so this rule uses the range of its own subnet.
+resource "google_compute_firewall" "run_to_app" {
+  name                    = "mig-allow-run-to-app"
+  network                 = google_compute_network.this.id
+  description             = "HTTP from the Cloud Run web container to the app tier"
+  direction               = "INGRESS"
+  source_ranges           = [var.subnets["run"]]
+  target_service_accounts = [google_service_account.vm["app"].email]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["80"]
+  }
+}
+
 # The load balancer and its health checks reach the web server from these Google ranges.
 resource "google_compute_firewall" "lb_to_web" {
   name                    = "mig-allow-lb-web"

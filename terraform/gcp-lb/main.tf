@@ -97,7 +97,11 @@ resource "google_compute_url_map" "shop" {
     }
     weighted_backend_services {
       backend_service = google_compute_backend_service.gcp_web.id
-      weight          = local.gcp_web_weight
+      weight          = local.gcp_web_weight - local.cloud_run_weight
+    }
+    weighted_backend_services {
+      backend_service = google_compute_backend_service.run_web.id
+      weight          = local.cloud_run_weight
     }
   }
 }

@@ -26,6 +26,7 @@ variable "subnets" {
     app = "10.50.1.0/24" # migrated Windows VM
     db  = "10.50.2.0/24" # private endpoint for Cloud SQL
     dms = "10.50.3.0/24" # Database Migration Service traffic to Azure
+    run = "10.50.4.0/26" # Cloud Run web container, outbound into the VPC
   }
 }
 

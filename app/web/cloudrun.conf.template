@@ -1,0 +1,39 @@
+# Only the owner's public address may open the shop. The load balancer appends
+# "<visitor address>,<load balancer address>" to X-Forwarded-For, so the second value from the end
+# cannot be faked. Only the load balancer can reach this service (Cloud Run ingress setting).
+map $http_x_forwarded_for $shop_owner {
+    default 0;
+    "~(^|,)\s*${OWNER_IP_RE}\s*,\s*[0-9a-fA-F.:]+$" 1;
+}
+log_format shop '$status "$request" xff="$http_x_forwarded_for"';
+
+server {
+    listen ${PORT};
+    root /var/www/html;
+    server_tokens off;
+    access_log /dev/stdout shop;
+    add_header X-Content-Type-Options nosniff always;
+    add_header X-Frame-Options DENY always;
+    client_max_body_size 16k;
+
+    # The private name of the app server is looked up through the VPC.
+    resolver ${NGINX_LOCAL_RESOLVERS} valid=10s ipv6=off;
+    set $app_host app.shopdemo.internal;
+
+    if ($shop_owner = 0) { return 403; }
+
+    location / { try_files $uri $uri/ =404; }
+    location ~ ^/api/(status|orders|products)$ {
+        proxy_pass http://$app_host/api.ashx?op=$1;
+        proxy_set_header Host $app_host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+    location ~ ^/images/([a-z0-9-]+\.png)$ {
+        limit_except GET { deny all; }
+        alias /var/www/pictures/$1;
+        add_header X-Picture-Store "Cloud Storage" always;
+        add_header X-Content-Type-Options nosniff always;
+    }
+}
