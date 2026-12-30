@@ -36,7 +36,7 @@ gc storage buckets describe "gs://${BUILD_BUCKET}" >/dev/null 2>&1 \
 retry gc artifacts repositories add-iam-policy-binding shop --location="$REGION" \
   --member="serviceAccount:${BUILD_SA}" --role=roles/artifactregistry.writer
 retry gc storage buckets add-iam-policy-binding "gs://${BUILD_BUCKET}" \
-  --member="serviceAccount:${BUILD_SA}" --role=roles/storage.objectAdmin
+  --member="serviceAccount:${BUILD_SA}" --role=roles/storage.admin
 retry gc projects add-iam-policy-binding "$P" \
   --member="serviceAccount:${BUILD_SA}" --role=roles/logging.logWriter --condition=None
 retry gc storage buckets add-iam-policy-binding "gs://${BUCKET}" \

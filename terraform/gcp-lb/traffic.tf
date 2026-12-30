@@ -8,5 +8,5 @@ locals {
   gcp_web_weight = 100
 
   # How much of all traffic goes to the Cloud Run container instead of vm-web (0 to gcp_web_weight).
-  cloud_run_weight = 50
+  cloud_run_weight = 100
 }
