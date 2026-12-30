@@ -13,7 +13,7 @@ on:
       stack:
         description: "What to work on"
         type: choice
-        options: [gcp-landing-zone]
+        options: [gcp-landing-zone, gcp-lb]
         default: gcp-landing-zone
       action:
         description: "What to do"
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stack: [gcp-landing-zone]
+        stack: [gcp-landing-zone, gcp-lb]
     steps:
       - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v4
@@ -69,6 +69,7 @@ jobs:
       STACK: ${{ inputs.stack }}
       ACTION: ${{ inputs.action }}
       TF_VAR_project_id: azure-to-gcp-mig
+      TF_VAR_my_ip: ${{ secrets.MY_IP }}/32
     defaults:
       run:
         shell: bash

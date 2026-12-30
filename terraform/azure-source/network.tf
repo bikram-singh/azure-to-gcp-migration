@@ -61,6 +61,9 @@ locals {
     web = [
       { name = "http-from-my-ip", priority = 100, access = "Allow", port = "80", source = var.my_ip },
       { name = "ssh-from-my-ip", priority = 110, access = "Allow", port = "22", source = var.my_ip },
+      # Google's load balancer and its health checks arrive over the VPN from these two ranges.
+      { name = "http-from-google-lb-1", priority = 120, access = "Allow", port = "80", source = "130.211.0.0/22" },
+      { name = "http-from-google-lb-2", priority = 130, access = "Allow", port = "80", source = "35.191.0.0/16" },
       { name = "deny-network", priority = 4000, access = "Deny", port = "*", source = "VirtualNetwork" },
     ]
     app = [

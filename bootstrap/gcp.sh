@@ -69,7 +69,7 @@ gcloud storage buckets update "gs://${BUCKET}" --versioning >/dev/null
 
 # Terraform writes an empty state file the first time it uses a new state location. The plan identity
 # is read-only and cannot do that, so the empty files are created here. Existing state is never replaced.
-for stack in gcp-landing-zone azure-source azure-vpn gcp-database; do
+for stack in gcp-landing-zone azure-source azure-vpn gcp-lb gcp-database; do
   state="gs://${BUCKET}/${stack}/default.tfstate"
   if gcloud storage objects describe "$state" >/dev/null 2>&1; then
     echo "    state for ${stack}: already there"
@@ -90,7 +90,7 @@ done
 
 retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${PLAN_SA}" --role=roles/viewer --condition=None --quiet
 for role in roles/compute.networkAdmin roles/compute.securityAdmin roles/dns.admin roles/iam.serviceAccountAdmin \
-  roles/cloudsql.admin roles/servicedirectory.editor; do
+  roles/cloudsql.admin roles/servicedirectory.editor roles/compute.loadBalancerAdmin; do
   retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" --role="$role" --condition=None --quiet
 done
 
