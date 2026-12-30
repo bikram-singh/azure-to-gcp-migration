@@ -19,7 +19,9 @@ cat > /tmp/m2vm-role.json <<JSON
     "Microsoft.Resources/subscriptions/resourceGroups/write",
     "Microsoft.Resources/subscriptions/resourceGroups/delete",
     "Microsoft.Compute/virtualMachines/read",
+    "Microsoft.Compute/virtualMachines/write",
     "Microsoft.Compute/virtualMachines/deallocate/action",
+    "Microsoft.Compute/disks/read",
     "Microsoft.Compute/restorePointCollections/read",
     "Microsoft.Compute/restorePointCollections/write",
     "Microsoft.Compute/restorePointCollections/delete",
@@ -43,7 +45,8 @@ if [ -z "$(az role definition list --name "$ROLE_NAME" --scope "$SCOPE" --query 
   az role definition create --role-definition @/tmp/m2vm-role.json -o none
   echo "role created"
 else
-  echo "role already there"
+  az role definition update --role-definition @/tmp/m2vm-role.json -o none
+  echo "role updated"
 fi
 
 APP_ID="$(az ad app list --display-name "$APP_NAME" --query '[0].appId' -o tsv)"
@@ -67,6 +70,8 @@ for attempt in 1 2 3 4 5 6 7 8; do
 done
 [ -n "$assigned" ] || { cat /tmp/m2vm.err; exit 1; }
 
+echo
+az role definition list --name "$ROLE_NAME" --scope "$SCOPE" --query "[0].permissions[0].actions[?contains(@,'disks/read') || @=='Microsoft.Compute/virtualMachines/write']" -o tsv
 echo
 echo "READY. Values for the Google Cloud form:"
 echo "  Subscription ID: ${SUB}"
