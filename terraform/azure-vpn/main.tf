@@ -158,6 +158,10 @@ resource "google_compute_router" "vpn" {
     advertised_ip_ranges {
       range = "35.191.0.0/16"
     }
+    # Cloud SQL (private services access), so that Azure can reply to the migration.
+    advertised_ip_ranges {
+      range = "10.60.0.0/20"
+    }
   }
 }
 

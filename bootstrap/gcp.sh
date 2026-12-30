@@ -46,7 +46,7 @@ gcloud services enable compute.googleapis.com dns.googleapis.com iam.googleapis.
   sts.googleapis.com cloudresourcemanager.googleapis.com serviceusage.googleapis.com storage.googleapis.com \
   logging.googleapis.com monitoring.googleapis.com iap.googleapis.com billingbudgets.googleapis.com \
   sqladmin.googleapis.com datamigration.googleapis.com servicedirectory.googleapis.com secretmanager.googleapis.com \
-  orgpolicy.googleapis.com
+  orgpolicy.googleapis.com servicenetworking.googleapis.com
 
 # Google adds a "default" network that allows SSH and RDP from the whole internet. Remove it if nothing uses it.
 if gcloud compute networks describe default >/dev/null 2>&1; then
@@ -90,7 +90,8 @@ done
 
 retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${PLAN_SA}" --role=roles/viewer --condition=None --quiet
 for role in roles/compute.networkAdmin roles/compute.securityAdmin roles/dns.admin roles/iam.serviceAccountAdmin \
-  roles/cloudsql.admin roles/servicedirectory.editor roles/compute.loadBalancerAdmin; do
+  roles/cloudsql.admin roles/servicedirectory.editor roles/compute.loadBalancerAdmin \
+  roles/servicenetworking.networksAdmin; do
   retry gcloud projects add-iam-policy-binding "$PROJECT_ID" --member="serviceAccount:${APPLY_SA}" --role="$role" --condition=None --quiet
 done
 

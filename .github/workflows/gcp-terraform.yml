@@ -13,7 +13,7 @@ on:
       stack:
         description: "What to work on"
         type: choice
-        options: [gcp-landing-zone, gcp-lb]
+        options: [gcp-landing-zone, gcp-lb, gcp-database]
         default: gcp-landing-zone
       action:
         description: "What to do"
@@ -42,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stack: [gcp-landing-zone, gcp-lb]
+        stack: [gcp-landing-zone, gcp-lb, gcp-database]
     steps:
       - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v4
