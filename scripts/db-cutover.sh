@@ -14,7 +14,7 @@ MODE="${1:?Use: db-cutover.sh check|run|backup}"
 gc() { gcloud --project="$P" "$@"; }
 on_web() { gc compute ssh vm-web --zone="$Z" --tunnel-through-iap --quiet --command="$1"; }
 
-DB=$(gc sql instances list --filter='name~^mig-pg-' --format='value(name)')
+DB=$(gc sql instances list --filter='name~^mig-pg-[0-9a-f]+$' --format='value(name)')
 DBIP=$(gc sql instances describe "$DB" --format='value(ipAddresses[0].ipAddress)')
 TYPE=$(gc sql instances describe "$DB" --format='value(instanceType)')
 APP=$(gc compute instances describe vm-app --zone="$Z" --format='value(status)')
