@@ -38,3 +38,9 @@ variable "my_ip" {
     error_message = "Use one address followed by /32."
   }
 }
+
+variable "enable_cloud_armor" {
+  description = "Set to true when the project has Cloud Armor quota."
+  type        = bool
+  default     = false
+}

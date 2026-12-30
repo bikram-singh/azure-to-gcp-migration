@@ -36,7 +36,11 @@ resource "google_compute_health_check" "web" {
 }
 
 # Only one public address may open the shop while it is being migrated.
+# Off by default: a new project can have a Cloud Armor quota of zero. The web server then
+# enforces the same rule (scripts/shop-access.sh).
 resource "google_compute_security_policy" "shop" {
+  count = var.enable_cloud_armor ? 1 : 0
+
   name        = "mig-shop-access"
   description = "Allow the owner only"
 
@@ -71,7 +75,7 @@ resource "google_compute_backend_service" "azure_web" {
   protocol              = "HTTP"
   timeout_sec           = 30
   health_checks         = [google_compute_health_check.web.id]
-  security_policy       = google_compute_security_policy.shop.id
+  security_policy       = var.enable_cloud_armor ? google_compute_security_policy.shop[0].id : null
 
   backend {
     group                 = google_compute_network_endpoint_group.azure_web.id
