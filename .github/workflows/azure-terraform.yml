@@ -14,7 +14,7 @@ on:
       stack:
         description: "What to work on"
         type: choice
-        options: [azure-source]
+        options: [azure-source, azure-vpn]
         default: azure-source
       action:
         description: "What to do"
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        stack: [azure-source]
+        stack: [azure-source, azure-vpn]
     steps:
       - uses: actions/checkout@v5
       - uses: hashicorp/setup-terraform@v4
@@ -62,7 +62,7 @@ jobs:
     needs: check
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: read
       id-token: write
