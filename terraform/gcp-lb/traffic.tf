@@ -5,5 +5,5 @@
 
 locals {
   gcp_web_ready  = true
-  gcp_web_weight = 0
+  gcp_web_weight = 100
 }
