@@ -4,6 +4,6 @@
 # Rollback: start the Azure servers, set the weight back to 0 and apply.
 
 locals {
-  gcp_web_ready  = false
-  gcp_web_weight = 0
+  gcp_web_ready  = true
+  gcp_web_weight = 100
 }
