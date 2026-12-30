@@ -14,8 +14,10 @@ locals {
   storage_account = "shoppics${local.suffix}"
 }
 
+# Only the web server has a public address. The app server is reached on its private address, and
+# the free subscription allows three public addresses per region (the VPN gateway needs two).
 resource "azurerm_public_ip" "vm" {
-  for_each = local.subnets
+  for_each = { for name, range in local.subnets : name => range if name == "web" }
 
   name                = "pip-${each.key}"
   resource_group_name = local.rg
@@ -37,7 +39,7 @@ resource "azurerm_network_interface" "vm" {
     name                          = "primary"
     subnet_id                     = azurerm_subnet.vm[each.key].id
     private_ip_address_allocation = "Dynamic"
-    public_ip_address_id          = azurerm_public_ip.vm[each.key].id
+    public_ip_address_id          = each.key == "web" ? azurerm_public_ip.vm["web"].id : null
   }
 }
 
